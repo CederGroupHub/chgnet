@@ -6,9 +6,9 @@ from unittest.mock import patch
 import numpy as np
 import pytest
 import torch
-import torch.nn as nn
 import wandb
 from pymatgen.core import Lattice, Structure
+from torch import nn
 
 from chgnet.data.dataset import StructureData, get_train_val_test_loader
 from chgnet.model import CHGNet
@@ -169,11 +169,13 @@ def test_energy_mae_uses_valid_labels_across_batches() -> None:
 
 @pytest.mark.parametrize("criterion", ["MSE", "MAE", "Huber"])
 def test_combined_loss_fully_labeled_matches_direct_criterion(criterion: str) -> None:
-    """Fully labeled efs loss and gradients match the weighted direct PyTorch criteria."""
+    """Fully labeled efs loss and gradients match weighted direct PyTorch criteria."""
     prediction = {
         "e": torch.tensor([1.0, -2.0, 3.0, -4.0], requires_grad=True),
         "f": [torch.tensor([[0.5, 1.5, -2.5]], requires_grad=True)],
-        "s": [torch.diag(torch.tensor([1.0, 2.0, 3.0])).requires_grad_(True)],
+        "s": [
+            torch.diag(torch.tensor([1.0, 2.0, 3.0])).requires_grad_(requires_grad=True)
+        ],
     }
     targets = {
         "e": torch.tensor([0.5, 1.0, -1.0, 2.0]),
@@ -195,9 +197,9 @@ def test_combined_loss_fully_labeled_matches_direct_criterion(criterion: str) ->
         "Huber": nn.HuberLoss(delta=0.1),  # CombinedLoss default delta
     }[criterion]
     direct_pred = {
-        "e": prediction["e"].detach().clone().requires_grad_(True),
-        "f": [prediction["f"][0].detach().clone().requires_grad_(True)],
-        "s": [prediction["s"][0].detach().requires_grad_(True)],
+        "e": prediction["e"].detach().clone().requires_grad_(requires_grad=True),
+        "f": [prediction["f"][0].detach().clone().requires_grad_(requires_grad=True)],
+        "s": [prediction["s"][0].detach().requires_grad_(requires_grad=True)],
     }
     direct = (
         2.0 * crit(direct_pred["e"], targets["e"])
