@@ -342,7 +342,9 @@ class Trainer:
             for file in os.listdir(save_dir):
                 if file.startswith("bestE_"):
                     test_file = file
-                    best_checkpoint = torch.load(os.path.join(save_dir, test_file))
+                    best_checkpoint = torch.load(
+                        os.path.join(save_dir, test_file), weights_only=True
+                    )
 
             self.model.load_state_dict(best_checkpoint["model"]["state_dict"])
             test_mae = self._validate(
@@ -679,7 +681,7 @@ class Trainer:
         Returns:
             Trainer: the loaded trainer
         """
-        state = torch.load(path, map_location=torch.device("cpu"))
+        state = torch.load(path, map_location=torch.device("cpu"), weights_only=True)
         model = CHGNet.from_dict(state["model"])
         print(f"Loaded model params = {sum(p.numel() for p in model.parameters()):,}")
         # drop model from trainer_args if present
