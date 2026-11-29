@@ -684,7 +684,7 @@ class CHGNet(nn.Module):
     @classmethod
     def from_file(cls, path: str, **kwargs) -> Self:
         """Build a CHGNet from a saved file."""
-        state = torch.load(path, map_location=torch.device("cpu"), weights_only=False)
+        state = torch.load(path, map_location=torch.device("cpu"), weights_only=True)
         return cls.from_dict(state["model"], **kwargs)
 
     @classmethod
