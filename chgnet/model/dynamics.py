@@ -637,7 +637,8 @@ class MolecularDynamics:
                         f"k = {bulk_modulus:.3}GPa, {bulk_modulus_au:.3}eV/A^3"
                     )
                 except Exception:
-                    bulk_modulus_au = 2 / 160.2176
+                    bulk_modulus = 2
+                    bulk_modulus_au = bulk_modulus / 160.2176
                     compressibility_au = 1 / bulk_modulus_au
                     warnings.warn(
                         "Warning!!! Equation of State fitting failed, setting bulk "

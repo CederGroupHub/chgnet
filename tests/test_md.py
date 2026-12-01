@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Literal, get_args
 
 import numpy as np
 import pytest
-from ase import Atoms
+from ase import Atoms, units
 from ase.io.trajectory import Trajectory
 from ase.md.npt import NPT
 from ase.md.nptberendsen import Inhomogeneous_NPTBerendsen
@@ -318,3 +318,34 @@ def test_calculator_task_invalid():
 
     with pytest.raises(ValueError, match="Invalid task='invalid'."):
         calculator.calculate(atoms=atoms, task="invalid")
+
+
+@pytest.mark.parametrize(
+    ("thermostat", "dyn_cls"),
+    [
+        ("Nose-Hoover", NPT),
+        ("Berendsen_inhomogeneous", Inhomogeneous_NPTBerendsen),
+    ],
+)
+def test_md_npt_eos_fallback_bulk_modulus(
+    monkeypatch: MonkeyPatch, thermostat: str, dyn_cls: type
+) -> None:
+    def _fail_fit(*_args: object, **_kwargs: object) -> None:
+        raise RuntimeError("EOS fit failed")
+
+    monkeypatch.setattr(EquationOfState, "fit", _fail_fit)
+    with pytest.warns(UserWarning, match="setting bulk modulus to 2 GPa"):
+        md = MolecularDynamics(
+            atoms=structure,
+            model=chgnet,
+            ensemble="npt",
+            thermostat=thermostat,
+            temperature=300,
+            timestep=2,
+        )
+
+    assert md.bulk_modulus == 2
+    assert isinstance(md.dyn, dyn_cls)
+    if thermostat == "Nose-Hoover":
+        ptime = 1000 * 2 * units.fs
+        assert md.dyn.pfactor_given == approx(2 * units.GPa * ptime * ptime)
