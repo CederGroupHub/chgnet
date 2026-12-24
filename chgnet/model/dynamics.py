@@ -778,7 +778,11 @@ class MolecularDynamics:
                 (0, 0, c),
             ]
 
+            # momenta have to be rotated together with the positions
+            rotation = np.linalg.solve(self.atoms.get_cell(), new_basis)
+            momenta = self.atoms.get_momenta()
             self.atoms.set_cell(new_basis, scale_atoms=True)
+            self.atoms.set_momenta(momenta @ rotation)
             if verbose:
                 print("Transformed to upper triangular unit cell.", flush=True)
 

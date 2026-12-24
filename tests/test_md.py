@@ -215,6 +215,22 @@ def test_md_nvt_nose_hoover(tmp_path: Path, monkeypatch: MonkeyPatch):
         assert_allclose(logs, ref, rtol=1e-2, atol=1e-7)
 
 
+def test_md_nose_hoover_rotates_momenta():
+    # the cell of structure_2 is not upper triangular, so it gets rotated
+    atoms = AseAtomsAdaptor.get_atoms(structure_2)
+    momenta = np.random.default_rng(0).normal(size=(len(atoms), 3))
+    atoms.set_momenta(momenta - momenta.mean(axis=0))
+    scaled_momenta = np.linalg.solve(atoms.cell.T, atoms.get_momenta().T).T
+
+    md = MolecularDynamics(
+        atoms=atoms, model=chgnet, ensemble="nvt", thermostat="nose-hoover"
+    )
+
+    assert not np.allclose(md.atoms.cell, structure_2.lattice.matrix)
+    new_scaled_momenta = np.linalg.solve(md.atoms.cell.T, md.atoms.get_momenta().T).T
+    assert_allclose(new_scaled_momenta, scaled_momenta, atol=1e-10)
+
+
 def test_md_npt_nose_hoover(tmp_path: Path, monkeypatch: MonkeyPatch):
     # https://github.com/CederGroupHub/chgnet/pull/68
     monkeypatch.chdir(tmp_path)  # run MD in temporary directory
