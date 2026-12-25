@@ -151,6 +151,30 @@ def test_combined_loss_partial_labels(
     torch.testing.assert_close(pred.grad, expected_grad)
 
 
+@pytest.mark.parametrize("single_site", [torch.tensor([5.0]), torch.tensor([[5.0]])])
+@pytest.mark.parametrize("allow_missing_labels", [True, False])
+def test_magmom_loss_pairs_sites(
+    single_site: torch.Tensor, allow_missing_labels: bool
+) -> None:
+    """Column and flat magnetic moments both give one residual per labeled site."""
+    moments = torch.tensor([1.0, 4.0, 3.0], requires_grad=True)
+    predictions = [moments[:2], moments[2:]]
+    labels = [torch.tensor([[1.0], [3.0]]), single_site]
+    if allow_missing_labels:
+        predictions.extend([torch.tensor([9.0]), torch.tensor([8.0])])
+        labels.extend([None, torch.tensor([torch.nan])])
+
+    criterion = CombinedLoss(
+        target_str="m", mag_loss_ratio=1.5, allow_missing_labels=allow_missing_labels
+    )
+    out = criterion({"m": labels}, {"m": predictions})
+    assert out["loss"].item() == pytest.approx(2.5)
+    assert out["m_MAE"].item() == 1
+    assert out["m_MAE_size"] == 3
+    out["loss"].backward()
+    torch.testing.assert_close(moments.grad, torch.tensor([0.0, 1.0, -2.0]))
+
+
 def test_energy_mae_uses_valid_labels_across_batches() -> None:
     """Epoch MAE is independent of batching, including an entirely unlabelled batch."""
     labels = torch.tensor([0.0, torch.nan, 0.0, 0.0, torch.nan])
