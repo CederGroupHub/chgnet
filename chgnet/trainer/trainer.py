@@ -793,7 +793,8 @@ class CombinedLoss(nn.Module):
         When missing labels are allowed, NaN energy, force and stress entries are
         excluded. A target with no valid labels contributes a differentiable zero
         loss, zero MAE and zero MAE_size. Energy MAE_size counts valid energies,
-        not the original batch size.
+        not the original batch size. Magnetic moment labels may be flat
+        or column vectors, with one value per atom in each labeled structure.
 
         Args:
             targets (dict): DFT labels
@@ -868,28 +869,23 @@ class CombinedLoss(nn.Module):
         # Mag
         if "m" in self.target_str:
             mag_preds, mag_targets = [], []
-            m_mae_size = 0
             for mag_pred, mag_target in zip(prediction["m"], targets["m"], strict=True):
-                # exclude structures without magmom labels
-                if self.allow_missing_labels:
-                    if mag_target is not None and not torch.isnan(mag_target).any():
-                        mag_preds.append(mag_pred)
-                        mag_targets.append(mag_target)
-                        m_mae_size += mag_target.shape[0]
-                else:
-                    mag_preds.append(mag_pred)
-                    mag_targets.append(mag_target)
-                    m_mae_size += mag_target.shape[0]
-            if mag_targets != []:
+                if self.allow_missing_labels and (
+                    mag_target is None or torch.isnan(mag_target).any()
+                ):
+                    continue
+                mag_preds.append(mag_pred)
+                mag_targets.append(mag_target.reshape_as(mag_pred))
+            if mag_targets:
                 mag_preds = torch.cat(mag_preds, dim=0)
                 mag_targets = torch.cat(mag_targets, dim=0)
                 out["loss"] += self.mag_loss_ratio * self.criterion(
                     mag_targets, mag_preds
                 )
                 out["m_MAE"] = mae(mag_targets, mag_preds)
-                out["m_MAE_size"] = m_mae_size
+                out["m_MAE_size"] = mag_preds.shape[0]
             else:
                 out["m_MAE"] = torch.zeros([1])
-                out["m_MAE_size"] = m_mae_size
+                out["m_MAE_size"] = 0
 
         return out
