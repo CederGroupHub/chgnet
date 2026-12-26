@@ -8,6 +8,7 @@ import pytest
 import torch
 from ase.filters import ExpCellFilter, Filter, FrechetCellFilter
 from pymatgen.core import Structure
+from pymatgen.io.ase import AseAtomsAdaptor
 
 from chgnet.graph import CrystalGraphConverter
 from chgnet.model import CHGNet, StructOptimizer
@@ -56,6 +57,32 @@ def test_relaxation(
 
     # make sure final structure is more relaxed than initial one
     assert traj.energies[-1] == pytest.approx(-58.94209, rel=1e-4)
+
+
+@pytest.mark.parametrize("as_atoms", [False, True])
+def test_relaxation_keeps_fixed_sites(li_mn_o2: Structure, as_atoms: bool) -> None:
+    """A fixed site stays fixed when relaxing the returned structure again."""
+    li_mn_o2.translate_sites(0, [0.2, 0.1, 0], frac_coords=False)
+    movable = [[False] * 3] + [[True] * 3] * (len(li_mn_o2) - 1)
+    tags = list(range(len(li_mn_o2)))
+    li_mn_o2.add_site_property("selective_dynamics", movable)
+    li_mn_o2.add_site_property("tags", tags)
+    li_mn_o2.add_site_property("magmom", [[1, 0, 0]] * len(li_mn_o2))
+    atoms = AseAtomsAdaptor.get_atoms(li_mn_o2) if as_atoms else li_mn_o2
+    relaxer = StructOptimizer(use_device="cpu")
+    kwargs = dict(relax_cell=False, steps=1, fmax=1e-6, verbose=False)
+    result = relaxer.relax(atoms, **kwargs)
+    first = result["final_structure"]
+    second = relaxer.relax(first, **kwargs)["final_structure"]
+
+    assert first[0].coords == pytest.approx(li_mn_o2[0].coords)
+    assert second[0].coords == pytest.approx(li_mn_o2[0].coords)
+    assert first.site_properties["selective_dynamics"] == movable
+    assert first.site_properties["tags"] == tags
+    assert first.site_properties["magmom"] == pytest.approx(
+        result["trajectory"].magmoms[-1]
+    )
+    assert "final_magmom" not in first.site_properties
 
 
 no_cuda = pytest.mark.skipif(not torch.cuda.is_available(), reason="No CUDA device")

@@ -282,8 +282,9 @@ class StructOptimizer:
                 Default = None
             verbose (bool): Whether to print the output of the ASE optimizer.
                 Default = True
-            assign_magmoms (bool): Whether to assign magnetic moments to the final
-                structure. Default = True
+            assign_magmoms (bool): Whether to replace the final structure's magmom
+                values with the predicted moments, preserving other site properties.
+                Default = True
             **kwargs: Additional parameters for the optimizer.
 
         Returns:
@@ -341,8 +342,8 @@ class StructOptimizer:
         struct = AseAtomsAdaptor.get_structure(atoms)
 
         if assign_magmoms:
-            for key in struct.site_properties:
-                struct.remove_site_property(property_name=key)
+            if "final_magmom" in struct.site_properties:
+                struct.remove_site_property("final_magmom")
             struct.add_site_property(
                 "magmom", [float(magmom) for magmom in atoms.get_magnetic_moments()]
             )
